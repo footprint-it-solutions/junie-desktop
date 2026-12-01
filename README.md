@@ -26,6 +26,14 @@ For AI conversations, Junie Desktop starts the Junie CLI on the same computer an
 
 Speech recognition and synthesis run locally with Parakeet and Kokoro. On first use, the app downloads speech runtime or model files from fixed GitHub and Hugging Face URLs and stores them in the user's local application data. These requests download assets; they do not include prompts, transcripts, screenshots, or recordings. The app does not write or send usage logs, though Junie CLI may keep data according to its own behaviour and configuration.
 
+## Code signing policy
+
+Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+
+- **Committers and reviewers:** [engineering-staff](https://github.com/orgs/footprint-it-solutions/teams/engineering-staff) — Andrew Hemming ([@drewhemm](https://github.com/drewhemm)).
+- **Approvers:** [Footprint IT Solutions organization owners](https://github.com/orgs/footprint-it-solutions/people?query=role%3Aowner) — Andrew Hemming ([@drewhemm](https://github.com/drewhemm)); an approver reviews and approves each signing request.
+- **Privacy:** See [Security and data handling](#security-and-data-handling). This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Junie CLI and the AI service configured for the user's account have their own privacy policies.
+
 ## Install on Windows
 
 Download the Windows x64 ZIP package from the project's **Releases** page to `%USERPROFILE%\Downloads`. Extract it there and run `install-windows.cmd` from the extracted folder as the signed-in Windows user. Do not choose **Run as administrator**.
