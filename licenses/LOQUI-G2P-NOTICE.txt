@@ -1,0 +1,23 @@
+loqui-g2p 0.4.0
+Copyright (c) 2026 Awakened Labs Inc. Licensed under the MIT License.
+
+This application uses loqui-g2p for English grapheme-to-phoneme conversion
+for Kokoro TTS. The crate's source and license are available at:
+https://github.com/Awakened-Labs/loqui
+
+Third-party materials embedded in the loqui-g2p component:
+
+- misaki English pronunciation lexicons and G2P data, from
+  https://github.com/hexgrad/misaki, are licensed under Apache License 2.0.
+  See MISAKI-APACHE-2.0.txt.
+- spaCy English tokenizer rules, from https://github.com/explosion/spaCy,
+  are licensed under the MIT License.
+- The English grapheme-to-phoneme neural weights are from
+  https://huggingface.co/PeterReid/graphemes_to_phonemes_en_gb and
+  https://huggingface.co/PeterReid/graphemes_to_phonemes_en_us, and are
+  licensed under Apache License 2.0.
+- The loqui-g2p crate dependencies are licensed under MIT and/or Apache
+  License 2.0: fancy-regex, libm, serde, serde_json, thiserror,
+  unicode-normalization, and their transitive dependencies.
+
+No eSpeak or GPL-licensed code is linked into this component.

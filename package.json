@@ -1,0 +1,87 @@
+{
+  "name": "junie-desktop",
+  "productName": "Junie Desktop",
+  "version": "0.2.0",
+  "description": "A modest open-source desktop client for Junie CLI",
+  "author": "Footprint IT Solutions",
+  "main": "main.cjs",
+  "license": "MIT",
+  "scripts": {
+    "start": "node scripts/prepare-loqui-g2p.cjs --native && electron .",
+    "test": "node --test",
+    "package:win": "node scripts/prepare-loqui-g2p.cjs --windows && node scripts/prepare-sherpa-win.cjs && node scripts/prepare-nemo-speech-win.cjs && electron-builder --win dir",
+    "package:win:installer": "node scripts/prepare-loqui-g2p.cjs --windows && node scripts/prepare-sherpa-win.cjs && node scripts/prepare-nemo-speech-win.cjs && electron-builder --win nsis"
+  },
+  "dependencies": {
+    "dompurify": "^3.3.0",
+    "js-yaml": "^4.3.2",
+    "marked": "^16.4.1",
+    "sherpa-onnx-node": "^2.0.3",
+    "tar": "^7.5.24",
+    "unbzip2-stream": "^1.4.3"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.footprint.junie-desktop",
+    "productName": "Junie Desktop",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.cjs",
+      "acp-protocol.cjs",
+      "goal-cli-runtime.cjs",
+      "session-runtime-registry.cjs",
+      "preload.cjs",
+      "preview-preload.cjs",
+      "renderer/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor/nemo-speech-0.3.0-windows-x86_64-cpu.zip",
+        "to": "nemo-speech-runtime.zip"
+      },
+      {
+        "from": "licenses/PARAKEET-MODEL-NOTICE.txt",
+        "to": "licenses/PARAKEET-MODEL-NOTICE.txt"
+      },
+      {
+        "from": "vendor/junie-g2p-win-x64.exe",
+        "to": "junie-g2p.exe"
+      },
+      {
+        "from": "licenses/LOQUI-G2P-LICENSE.txt",
+        "to": "licenses/LOQUI-G2P-LICENSE.txt"
+      },
+      {
+        "from": "licenses/LOQUI-G2P-NOTICE.txt",
+        "to": "licenses/LOQUI-G2P-NOTICE.txt"
+      },
+      {
+        "from": "licenses/MISAKI-APACHE-2.0.txt",
+        "to": "licenses/MISAKI-APACHE-2.0.txt"
+      }
+    ],
+    "asarUnpack": [
+      "node_modules/sherpa-onnx-*/**"
+    ],
+    "win": {
+      "target": [
+        "dir"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Junie Desktop"
+    }
+  }
+}

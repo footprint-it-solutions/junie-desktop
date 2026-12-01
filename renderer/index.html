@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; media-src 'self' blob: data:">
+  <title>Junie Desktop</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="../node_modules/marked/lib/marked.umd.js"></script>
+  <script src="../node_modules/dompurify/dist/purify.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="brand-copy"><strong>Junie Desktop</strong></div>
+        <button id="preferencesOpen" class="icon-button sidebar-settings" aria-label="Preferences" title="Preferences">⚙</button>
+      </div>
+
+      <div class="workspace-heading"><span>PROJECTS</span><button id="addWorkspace" class="text-icon-button" title="Add a project">＋</button></div>
+      <nav id="workspaceList" class="workspace-list" aria-label="Projects"></nav>
+
+      <div class="sessions-heading"><span>SESSIONS</span><div class="sessions-heading-actions"><button id="restoreHiddenSessions" class="text-icon-button restore-sessions-button" title="Show removed Junie sessions again" aria-label="Show removed Junie sessions again" hidden>↶</button><button id="newSession" class="new-session-button" title="Start a new session">＋ New</button></div></div>
+      <label class="session-search"><span aria-hidden="true">⌕</span><input id="sessionSearch" type="search" placeholder="Find a session" aria-label="Find a session"></label>
+      <nav id="sessionList" class="session-list" aria-label="Sessions"></nav>
+
+    </aside>
+
+    <main class="main-pane">
+      <header class="topbar">
+        <div class="topbar-context">
+          <button id="sidebarToggle" class="icon-button sidebar-toggle" title="Hide sidebar" aria-label="Hide sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2"></rect><path d="M9 4v16"></path></svg></button>
+          <div class="workspace-avatar" id="workspaceAvatar">J</div>
+          <div class="topbar-titles"><div id="workspaceTitle" class="eyebrow">No project selected</div><h1 id="sessionTitle">Start a session</h1></div>
+        </div>
+        <div class="topbar-actions">
+          <span id="sessionStatus" class="session-status"><i></i><span>Idle</span></span>
+          <button id="refreshSessions" class="icon-button refresh-button" title="Refresh the session list from Junie CLI" aria-label="Refresh the session list from Junie CLI">↻</button>
+        </div>
+      </header>
+
+      <section id="chatScroll" class="chat-scroll" aria-label="Conversation">
+        <div id="welcome" class="welcome-state">
+          <div class="welcome-orbit"><div class="brand-mark big"><span></span><span></span><span></span></div></div>
+          <div class="welcome-kicker">A focused space for your coding sessions</div>
+          <h2 id="welcomeHeading">What are we working on?</h2>
+          <p id="welcomeCopy">Choose a project, then start or reopen a Junie session. Your CLI account and settings stay with Junie.</p>
+          <div class="welcome-actions">
+            <button id="welcomeOpenProject" class="primary-button">Open a project <span>↗</span></button>
+            <button id="welcomeNewSession" class="secondary-button" disabled>New session <span>＋</span></button>
+          </div>
+          <div class="welcome-tips"><span>Paste a screenshot with <kbd>Ctrl</kbd><kbd>V</kbd></span><span>Enable PTT, then hold <kbd>Space</kbd> for voice</span></div>
+        </div>
+        <div id="chatMessages" class="chat-messages" aria-live="polite"></div>
+        <div id="planPanel" class="plan-panel" aria-label="Junie plan" hidden></div>
+        <div id="activityLine" class="activity-line" hidden><span class="activity-pulse"></span><span id="activityText">Junie is working</span></div>
+      </section>
+
+      <div id="errorBanner" class="error-banner" role="status" hidden><span id="errorText"></span><button id="errorDismiss" aria-label="Dismiss">×</button></div>
+
+      <footer class="composer-dock">
+        <div id="dropHint" class="drop-hint" hidden>Drop a screenshot to attach it</div>
+        <div class="composer-card">
+          <div id="pendingImages" class="pending-images" aria-label="Screenshots to send" hidden></div>
+          <div id="slashSuggestions" class="slash-suggestions" role="listbox" aria-label="Slash commands" hidden></div>
+          <textarea id="promptInput" rows="1" lang="en-GB" spellcheck="true" placeholder="Message Junie…" aria-label="Message Junie" disabled></textarea>
+          <div id="sessionControls" class="session-controls" hidden>
+            <button id="modelControl" class="session-setting-button" type="button" title="Change the model used by Junie" disabled><span class="session-setting-label">Model</span><strong id="modelValue">Loading models…</strong><span class="session-setting-chevron" aria-hidden="true">⌄</span></button>
+            <button id="effortControl" class="session-setting-button" type="button" title="Change Junie's reasoning effort" disabled><span class="session-setting-label">Effort</span><strong id="effortValue">Default</strong><span class="session-setting-chevron" aria-hidden="true">⌄</span></button>
+          </div>
+          <div id="voiceProgress" class="voice-progress" role="status" aria-live="polite" hidden>
+            <div class="voice-progress-header"><span id="voiceProgressLabel"></span><span id="voiceProgressValue"></span></div>
+            <progress id="voiceProgressBar" max="1" value="0"></progress>
+          </div>
+          <div class="composer-toolbar">
+            <div class="composer-tools">
+              <button id="attachImage" class="tool-button" title="Open Windows Snipping Tool, then paste the capture with Ctrl+V" aria-label="Open Windows Snipping Tool" disabled hidden><span class="tool-symbol">▧</span><span>Screenshot</span></button>
+              <button id="attachFiles" class="tool-button" title="Add documents or source files to Junie's context" aria-label="Add files to context" disabled><span class="tool-symbol">▤</span><span>Files</span></button>
+              <button id="voiceInput" class="tool-button voice-button" title="Record voice and transcribe it into the prompt" aria-label="Record voice input" disabled><span class="tool-symbol">◉</span><span>Voice</span></button>
+              <label class="ptt-toggle" title="Hold Space to record while the composer is not focused"><input id="pushToTalk" type="checkbox"><span>PTT</span></label>
+              <span id="voiceStatus" class="voice-status" aria-live="polite"></span>
+            </div>
+            <div class="composer-submit">
+              <span id="composerHint" class="composer-hint"><kbd>Enter</kbd> to send · <kbd>Shift</kbd><kbd>Enter</kbd> for new line</span>
+              <button id="cancel" class="stop-button" title="Cancel Junie's current task" hidden>Stop</button>
+              <div id="sendControl" class="send-control">
+                <button id="send" class="send-button" aria-label="Send message" disabled><span id="sendLabel">Send</span><b id="sendIcon">↑</b></button>
+                <button id="sendOptionsToggle" class="send-options-toggle" type="button" aria-label="Choose how to send" aria-haspopup="menu" aria-expanded="false" title="Choose Queue or Steer" hidden>⌄</button>
+                <div id="sendOptionsMenu" class="send-options-menu" role="menu" aria-label="Prompt action" hidden>
+                  <button id="queuePromptOption" type="button" role="menuitem"><strong>Queue</strong><span>Send when Junie finishes</span></button>
+                  <button id="steerPromptOption" type="button" role="menuitem"><strong>Steer</strong><span>Add this to Junie's current task</span></button>
+                  <p id="steerUnavailable" hidden>Steering is not supported by this Junie CLI.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <dialog id="preferencesDialog" class="settings-dialog">
+    <form method="dialog" id="preferencesForm">
+      <header class="dialog-header"><div><span class="eyebrow">APP SETTINGS</span><h2>Preferences</h2></div><button class="icon-button" value="cancel" aria-label="Close preferences">×</button></header>
+      <div class="dialog-body">
+        <section class="settings-section">
+          <h3>Appearance</h3>
+          <label for="themeChoice">Color theme</label>
+          <select id="themeChoice"><option value="system">Use system setting</option><option value="light">Light</option><option value="dark">Dark</option></select>
+        </section>
+        <section class="settings-section">
+          <h3>Voice in</h3><p>Transcribe recordings locally with Parakeet on the CPU.</p>
+          <label id="sttProviderLabel" for="sttProviderChoice" hidden>Speech recognizer</label>
+          <select id="sttProviderChoice" hidden><option value="parakeet">Parakeet · local CPU</option></select>
+          <div id="whisperSettings" hidden>
+            <label for="sttUrl">Whisper endpoint URL</label><input id="sttUrl" type="url">
+          </div>
+          <p id="parakeetHelp" class="field-help">The first use downloads its 714 MB model; Junie Desktop manages the runtime and keeps the model for later use.</p>
+        </section>
+        <section class="settings-section">
+          <h3>Voice out</h3><p>Generate speech locally with Kokoro on the CPU. The first use downloads about 700 MB.</p>
+          <div id="ttsEndpointSettings" hidden>
+            <label for="ttsUrl">Kokoro endpoint URL</label><input id="ttsUrl" type="url" placeholder="http://host:8880/v1/audio/speech">
+            <div class="field-help">The selected reply is sent to this OpenAI-compatible endpoint, which must return WAV; failures fall back locally.</div>
+          </div>
+          <label for="ttsVoice">Kokoro voice</label>
+          <select id="ttsVoice">
+            <optgroup label="British English">
+              <option value="bf_lily">Lily · female</option><option value="bf_emma">Emma · female</option><option value="bf_alice">Alice · female</option><option value="bf_isabella">Isabella · female</option>
+              <option value="bm_daniel">Daniel · male</option><option value="bm_fable">Fable · male</option><option value="bm_george">George · male</option><option value="bm_lewis">Lewis · male</option>
+            </optgroup>
+            <optgroup label="American English">
+              <option value="af_alloy">Alloy · female</option><option value="af_aoede">Aoede · female</option><option value="af_bella">Bella · female</option><option value="af_heart">Heart · female</option><option value="af_jessica">Jessica · female</option><option value="af_kore">Kore · female</option><option value="af_nicole">Nicole · female</option><option value="af_nova">Nova · female</option><option value="af_river">River · female</option><option value="af_sarah">Sarah · female</option><option value="af_sky">Sky · female</option>
+              <option value="am_adam">Adam · male</option><option value="am_echo">Echo · male</option><option value="am_eric">Eric · male</option><option value="am_fenrir">Fenrir · male</option><option value="am_liam">Liam · male</option><option value="am_michael">Michael · male</option><option value="am_onyx">Onyx · male</option><option value="am_puck">Puck · male</option><option value="am_santa">Santa · male</option>
+            </optgroup>
+          </select>
+          <label for="ttsSpeed">Speech playback speed</label>
+          <select id="ttsSpeed">
+            <option value="1">1× (Normal)</option>
+            <option value="1.1">1.1×</option>
+            <option value="1.15">1.15×</option>
+            <option value="1.2">1.2×</option>
+          </select>
+          <p>Changes playback speed while preserving the pitch as supported by Chromium.</p>
+        </section>
+        <section class="settings-section">
+          <h3>Audio devices</h3><p>Choose which microphone and output device voice features use. System default follows Windows sound settings.</p>
+          <label for="audioInputDevice">Microphone</label>
+          <select id="audioInputDevice"><option value="">System default</option></select>
+          <label for="audioOutputDevice">Audio output</label>
+          <select id="audioOutputDevice"><option value="">System default</option></select>
+          <button id="refreshAudioDevices" class="secondary-button refresh-audio-devices" type="button">Refresh device list</button>
+          <div id="audioDeviceHelp" class="field-help">Refreshing may ask for microphone access so device names can be shown. The microphone is released immediately afterward.</div>
+        </section>
+        <section class="settings-section compact-section">
+          <label for="appLanguage">Transcription language</label>
+          <select id="appLanguage"><option value="en-GB">English (UK)</option><option value="en-US">English (US)</option><option value="fr">French</option><option value="de">German</option><option value="es">Spanish</option></select>
+        </section>
+      </div>
+      <footer class="dialog-footer"><span id="preferencesStatus" role="status"></span><button class="secondary-button" value="cancel">Cancel</button><button id="preferencesSave" class="primary-button" type="submit">Save preferences</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="diagnosticsDialog" class="settings-dialog diagnostics-dialog">
+    <form method="dialog">
+      <header class="dialog-header"><div><span class="eyebrow">HELP</span><h2>Diagnostics</h2></div><button class="icon-button" value="close" aria-label="Close diagnostics">×</button></header>
+      <div class="dialog-body">
+        <h3 class="diagnostics-heading">Junie CLI</h3>
+        <dl class="diagnostics-list">
+          <dt>Status at startup</dt><dd id="diagnosticsJunieStatus">Checking…</dd>
+          <dt>Version</dt><dd id="diagnosticsJunieVersion">Checking…</dd>
+          <dt>Executable</dt><dd id="diagnosticsJuniePath">Not available</dd>
+        </dl>
+      </div>
+      <footer class="dialog-footer"><span></span><button class="secondary-button" value="close">Close</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="sessionSettingsDialog" class="session-settings-dialog">
+    <form id="sessionSettingsForm">
+      <header class="dialog-header"><div><span class="eyebrow">JUNIE SESSION</span><h2>Model and reasoning</h2></div><button id="sessionSettingsClose" class="icon-button" type="button" aria-label="Close">×</button></header>
+      <div class="dialog-body">
+        <p id="sessionSettingsDescription">Choose from the models Junie CLI currently makes available to this account.</p>
+        <label for="sessionModelChoice">Model</label>
+        <select id="sessionModelChoice"></select>
+        <label for="sessionEffortChoice">Reasoning effort</label>
+        <select id="sessionEffortChoice"></select>
+        <div id="sessionSettingsStatus" class="field-help" role="status"></div>
+      </div>
+      <footer class="dialog-footer"><button id="sessionSettingsCancel" class="secondary-button" type="button">Cancel</button><button id="sessionSettingsApply" class="primary-button" type="submit">Apply settings</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="sessionRenameDialog" class="settings-dialog session-rename-dialog">
+    <form method="dialog" id="sessionRenameForm">
+      <header class="dialog-header"><div><span class="eyebrow">SESSION</span><h2>Rename session</h2></div><button id="sessionRenameClose" type="button" class="icon-button" aria-label="Close rename dialog">×</button></header>
+      <div class="dialog-body">
+        <label for="sessionRenameInput">Session name</label>
+        <input id="sessionRenameInput" type="text" maxlength="120" autocomplete="off" required>
+      </div>
+      <footer class="dialog-footer"><span id="sessionRenameStatus" role="status"></span><button id="sessionRenameCancel" class="secondary-button" type="button">Cancel</button><button id="sessionRenameSave" class="primary-button" type="submit">Save</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="permissionDialog" class="permission-dialog">
+    <form method="dialog" id="permissionForm">
+      <div class="permission-icon">!</div><div class="eyebrow">JUNIE REQUESTED PERMISSION</div><h2 id="permissionTitle">Approve this action?</h2>
+      <p id="permissionDescription">Review the operation details before allowing Junie to continue.</p>
+      <section id="permissionContext" class="permission-context" hidden>
+        <div class="permission-context-label">Operation details</div>
+        <pre id="permissionDetails"></pre>
+      </section>
+      <div id="elicitationFields" class="elicitation-fields" hidden></div>
+      <div id="permissionOptions" class="permission-options"></div>
+      <button id="permissionDismiss" class="permission-dismiss" value="cancel">Dismiss request</button>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="./slash-commands.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+Parakeet TDT 0.6B v3 model
+
+Copyright NVIDIA Corporation. Model source: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+The model is licensed under the Creative Commons Attribution 4.0 International license (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+Junie Desktop downloads NVIDIA's Q8_0 GGUF conversion for local CPU inference using
+NeMo-Speech.cpp. Model revision and SHA-256 are pinned by Junie Desktop to verify
+the downloaded file. The model is distributed separately from the NeMo-Speech.cpp
+runtime, whose license and third-party notices are included in the runtime archive.

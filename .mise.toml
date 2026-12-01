@@ -1,0 +1,4 @@
+[tools]
+node = "lts"
+make = "4.4.1"
+rust = { version = "1.92", profile = "minimal" }
