@@ -36,9 +36,13 @@ Free code signing provided by SignPath.io, certificate by SignPath Foundation.
 
 ## Install on Windows
 
-Download the Windows x64 ZIP package from the project's **Releases** page to `%USERPROFILE%\Downloads`. Extract it there and run `install-windows.cmd` from the extracted folder as the signed-in Windows user. Do not choose **Run as administrator**.
+In a normal PowerShell window, paste this command to install the v0.2.0 Windows x64 release for the signed-in user:
 
-The installer copies the app into `%LOCALAPPDATA%\Programs\Junie Desktop User` and creates Start Menu and Desktop shortcuts for that user. Junie CLI must already be installed and signed in. To remove the app, run `uninstall-windows.cmd` from the extracted package; this keeps the app's session data and preferences.
+```powershell
+$env:JUNIE_DESKTOP_GITHUB_REPOSITORY=''; $env:JUNIE_DESKTOP_RELEASE_BASE='https://github.com/footprint-it-solutions/junie-desktop/releases/download/v0.2.0'; irm 'https://raw.githubusercontent.com/footprint-it-solutions/junie-desktop/main/install-junie-desktop.ps1' | iex
+```
+
+The bootstrap verifies the ZIP SHA-256, installs into `%LOCALAPPDATA%\Programs\Junie Desktop User`, and creates per-user Start Menu and Desktop shortcuts without Administrator access. Junie CLI must already be installed and signed in.
 
 ## Requirements
 
