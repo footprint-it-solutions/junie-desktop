@@ -28,11 +28,7 @@ Speech recognition and synthesis run locally with Parakeet and Kokoro. On first 
 
 ## Code signing policy
 
-Free code signing provided by SignPath.io, certificate by SignPath Foundation.
-
-- **Committers and reviewers:** [engineering-staff](https://github.com/orgs/footprint-it-solutions/teams/engineering-staff) — Andrew Hemming ([@drewhemm](https://github.com/drewhemm)).
-- **Approvers:** [Footprint IT Solutions organization owners](https://github.com/orgs/footprint-it-solutions/people?query=role%3Aowner) — Andrew Hemming ([@drewhemm](https://github.com/drewhemm)); an approver reviews and approves each signing request.
-- **Privacy:** See [Security and data handling](#security-and-data-handling). This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Junie CLI and the AI service configured for the user's account have their own privacy policies.
+Windows release artifacts are signed using Microsoft Artifact Signing in Azure. The validated publisher identity is Footprint IT Solutions Limited. The signing key is managed by the service and is not stored in this repository.
 
 ## Install on Windows
 
