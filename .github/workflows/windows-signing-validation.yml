@@ -1,0 +1,132 @@
+name: Windows signing validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-sign-package:
+    name: Build and sign the per-user NSIS installer
+    runs-on: windows-2025
+    environment: windows-release
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: 1.92.0
+
+      - name: Read app version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (node -p "require('./package.json').version").Trim()
+          if (-not $version) {
+            throw 'Could not read the app version from package.json.'
+          }
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build unpacked Windows app
+        run: npm run package:win
+
+      - name: Sign in to Footprint Azure with OIDC
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign app executables
+        uses: azure/artifact-signing-action@v2
+        with:
+          azure-tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          azure-client-id: ${{ vars.AZURE_CLIENT_ID }}
+          endpoint: https://weu.codesigning.azure.net/
+          signing-account-name: footprintit-code-signing
+          certificate-profile-name: windows-public
+          files-folder: ${{ github.workspace }}\dist\win-unpacked
+          files-folder-filter: exe
+          files-folder-recurse: true
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Build NSIS installer from the signed app
+        shell: pwsh
+        run: >-
+          npx electron-builder --win nsis --prepackaged "dist/win-unpacked"
+          --publish never
+
+      - name: Sign NSIS installer
+        uses: azure/artifact-signing-action@v2
+        with:
+          azure-tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          azure-client-id: ${{ vars.AZURE_CLIENT_ID }}
+          endpoint: https://weu.codesigning.azure.net/
+          signing-account-name: footprintit-code-signing
+          certificate-profile-name: windows-public
+          files: ${{ github.workspace }}\dist\Junie Desktop Setup ${{ steps.version.outputs.version }}.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Verify signatures and write SHA-256 sidecar
+        id: verify
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $appFiles = @(
+            'dist\win-unpacked\Junie Desktop.exe',
+            'dist\win-unpacked\resources\junie-g2p.exe'
+          )
+          $installer = "dist\Junie Desktop Setup $version.exe"
+          $files = $appFiles + $installer
+
+          foreach ($file in $files) {
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+              throw "Expected signed file was not found: $file"
+            }
+
+            $signature = Get-AuthenticodeSignature -LiteralPath $file
+            if ($signature.Status -ne 'Valid') {
+              throw "Authenticode verification failed for $file ($($signature.Status)): $($signature.StatusMessage)"
+            }
+            if ($signature.SignerCertificate.Subject -notmatch 'Footprint IT Solutions Limited') {
+              throw "Unexpected signer for ${file}: $($signature.SignerCertificate.Subject)"
+            }
+
+            Write-Host "$file — $($signature.Status) — $($signature.SignerCertificate.Subject)"
+          }
+
+          $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          $sidecar = "$installer.sha256"
+          "$hash  $(Split-Path -Leaf $installer)" | Set-Content -LiteralPath $sidecar -Encoding ascii
+          "installer=$installer" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "sidecar=$sidecar" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Upload signed installer for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: Junie-Desktop-${{ steps.version.outputs.version }}-signed-windows
+          path: |
+            ${{ steps.verify.outputs.installer }}
+            ${{ steps.verify.outputs.sidecar }}
+          if-no-files-found: error
+          retention-days: 14

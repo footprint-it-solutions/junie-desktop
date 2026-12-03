@@ -1,22 +1,71 @@
-# Junie Desktop 0.2.0 per-user installer bootstrap.
-# Set JUNIE_DESKTOP_RELEASE_BASE to the v0.2.0 release download directory before running.
+# Junie Desktop per-user installer bootstrap.
+# For GitLab, set JUNIE_DESKTOP_GITLAB_HOST, JUNIE_DESKTOP_GITLAB_PROJECT_ID,
+# and JUNIE_DESKTOP_GITLAB_PROJECT. JUNIE_DESKTOP_VERSION defaults to latest.
 
 & {
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
 
     $version = '0.2.0'
-    $archiveName = 'Junie-Desktop-0.2.0-win-x64.zip'
-    $expectedSha256 = 'cb25c4c56d823fe094fbf417eef404fb853f42744e11642433b6419f1687b9d4'
+    $releaseTag = 'v0.2.0'
+    $archiveName = "Junie-Desktop-$version-win-x64.zip"
+    $expectedSha256 = $null
     $stageRoot = $null
     $installComplete = $false
+    $isGitLabInstall = -not [string]::IsNullOrWhiteSpace($env:JUNIE_DESKTOP_GITLAB_PROJECT_ID)
 
     try {
+        if ($isGitLabInstall) {
+            $gitlabHost = $env:JUNIE_DESKTOP_GITLAB_HOST
+            $gitlabProjectId = $env:JUNIE_DESKTOP_GITLAB_PROJECT_ID
+            $gitlabProject = $env:JUNIE_DESKTOP_GITLAB_PROJECT
+            if (-not $gitlabHost -or -not $gitlabProject) {
+                throw 'Set JUNIE_DESKTOP_GITLAB_HOST and JUNIE_DESKTOP_GITLAB_PROJECT for the GitLab install.'
+            }
+            if (-not (Get-Command glab -ErrorAction SilentlyContinue)) {
+                throw 'The GitLab install requires GitLab CLI (glab) installed and authenticated for this host.'
+            }
+
+            $authOutput = & glab auth status --hostname $gitlabHost 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                throw "GitLab CLI is not authenticated for $gitlabHost. Run glab auth login, then retry."
+            }
+
+            $requestedVersion = $env:JUNIE_DESKTOP_VERSION
+            if ([string]::IsNullOrWhiteSpace($requestedVersion) -or $requestedVersion -match '^(?i:latest)$') {
+                $latestTagOutput = & glab api --hostname $gitlabHost --jq '.tag_name' "projects/$gitlabProjectId/releases/permalink/latest"
+                if ($LASTEXITCODE -ne 0) {
+                    throw 'Could not resolve the latest GitLab release. Check GitLab access and that the project has a release.'
+                }
+                $releaseTag = ($latestTagOutput -join '').Trim().Trim('"')
+            }
+            else {
+                $releaseTag = $requestedVersion.Trim()
+                if ($releaseTag -notmatch '^v') {
+                    $releaseTag = "v$releaseTag"
+                }
+                $releaseApiPath = "projects/$gitlabProjectId/releases/$([Uri]::EscapeDataString($releaseTag))"
+                $releaseTagOutput = & glab api --hostname $gitlabHost --jq '.tag_name' $releaseApiPath
+                if ($LASTEXITCODE -ne 0) {
+                    throw "GitLab release $releaseTag was not found or is not accessible."
+                }
+                $releaseTag = ($releaseTagOutput -join '').Trim().Trim('"')
+            }
+
+            if ($releaseTag -notmatch '^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$') {
+                throw "GitLab returned an unsupported release tag: $releaseTag"
+            }
+            $version = $releaseTag.Substring(1)
+            $archiveName = "Junie-Desktop-$version-win-x64.zip"
+        }
+
         $releaseBase = $env:JUNIE_DESKTOP_RELEASE_BASE
-        if (-not $releaseBase) {
+        if (-not $isGitLabInstall -and -not $env:JUNIE_DESKTOP_GITHUB_REPOSITORY -and -not $releaseBase) {
             throw 'Set JUNIE_DESKTOP_RELEASE_BASE to the v0.2.0 release download directory, then run this bootstrap again.'
         }
-        $releaseBase = $releaseBase.TrimEnd('/')
+        if ($releaseBase) {
+            $releaseBase = $releaseBase.TrimEnd('/')
+        }
 
         $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
         $principal = New-Object Security.Principal.WindowsPrincipal($identity)
@@ -46,24 +95,48 @@
         $stageRoot = Join-Path $env:TEMP ("JunieDesktop-Install-" + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $stageRoot | Out-Null
         $archivePath = Join-Path $stageRoot $archiveName
+        $checksumName = "$archiveName.sha256"
+        $checksumPath = Join-Path $stageRoot $checksumName
 
         Write-Host 'Downloading the release ZIP...'
-        if ($env:JUNIE_DESKTOP_GITHUB_REPOSITORY) {
+        if ($isGitLabInstall) {
+            & glab packages download --repo $gitlabProject --name 'junie-desktop' --version $releaseTag --filename $archiveName --path $archivePath
+            if ($LASTEXITCODE -ne 0) {
+                throw "GitLab CLI could not download $archiveName for release $releaseTag. Check that the Generic Package exists and your account can read it."
+            }
+            & glab packages download --repo $gitlabProject --name 'junie-desktop' --version $releaseTag --filename $checksumName --path $checksumPath
+            if ($LASTEXITCODE -ne 0) {
+                throw "GitLab CLI could not download $checksumName for release $releaseTag."
+            }
+        }
+        elseif ($env:JUNIE_DESKTOP_GITHUB_REPOSITORY) {
             if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
                 throw 'The private GitHub install needs GitHub CLI (gh) installed and authenticated for this repository.'
             }
-            & gh release download "v$version" --repo $env:JUNIE_DESKTOP_GITHUB_REPOSITORY --pattern $archiveName --dir $stageRoot
+            & gh release download $releaseTag --repo $env:JUNIE_DESKTOP_GITHUB_REPOSITORY --pattern $archiveName --dir $stageRoot
             if ($LASTEXITCODE -ne 0) {
-                throw "GitHub CLI could not download release v$version from $env:JUNIE_DESKTOP_GITHUB_REPOSITORY. Check that gh is authenticated and can access the repository."
+                throw "GitHub CLI could not download release $releaseTag from $env:JUNIE_DESKTOP_GITHUB_REPOSITORY. Check that gh is authenticated and can access the repository."
+            }
+            & gh release download $releaseTag --repo $env:JUNIE_DESKTOP_GITHUB_REPOSITORY --pattern $checksumName --dir $stageRoot
+            if ($LASTEXITCODE -ne 0) {
+                throw "GitHub CLI could not download $checksumName for release $releaseTag."
             }
         }
         else {
             Invoke-WebRequest -UseBasicParsing -Uri "$releaseBase/$archiveName" -OutFile $archivePath -TimeoutSec 600
+            Invoke-WebRequest -UseBasicParsing -Uri "$releaseBase/$checksumName" -OutFile $checksumPath -TimeoutSec 60
         }
+
+        $checksumText = Get-Content -LiteralPath $checksumPath -Raw
+        $checksumMatch = [regex]::Match($checksumText, '(?im)^\s*([0-9a-f]{64})\b')
+        if (-not $checksumMatch.Success) {
+            throw "The release checksum file $checksumName does not contain a SHA-256 digest."
+        }
+        $expectedSha256 = $checksumMatch.Groups[1].Value.ToLowerInvariant()
 
         $actualSha256 = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
         if ($actualSha256 -ne $expectedSha256) {
-            throw "Release ZIP checksum mismatch. Expected $expectedSha256; received $actualSha256."
+            throw "Release ZIP checksum mismatch for $releaseTag. Expected $expectedSha256; received $actualSha256."
         }
         Write-Host 'SHA-256 verified.'
 
