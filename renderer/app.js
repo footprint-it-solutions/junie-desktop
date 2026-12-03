@@ -1813,6 +1813,12 @@ function openPreferences() {
 }
 
 function setupListeners() {
+  document.addEventListener('click', (event) => {
+    const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    if (!anchor?.closest('.message-body')) return;
+    event.preventDefault();
+    void api.openExternal(anchor.href).catch((error) => showToast(error.message || 'Could not open link.'));
+  });
   $('#addWorkspace').addEventListener('click', () => { void chooseWorkspace(); });
   $('#welcomeOpenProject').addEventListener('click', () => { void chooseWorkspace(); });
   $('#newSession').addEventListener('click', () => { void startNewSession(); });

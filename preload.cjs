@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('junieDesk', {
   transcribe: (recording) => ipcRenderer.invoke('voice:transcribe', recording),
   speak: (payload) => ipcRenderer.invoke('voice:speak', payload),
   openPath: (path) => ipcRenderer.invoke('app:open-path', path),
+  openExternal: (url) => ipcRenderer.invoke('app:open-external', url),
   openImagePreview: (src, alt) => ipcRenderer.invoke('image:open-preview', { src, alt }),
   openScreenshotTool: () => ipcRenderer.invoke('screenshot:open-tool'),
   onEvent: (listener) => {

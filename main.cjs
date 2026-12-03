@@ -3,6 +3,7 @@
 const { app, BrowserWindow, dialog, ipcMain, session, Menu, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const os = require('node:os');
 const crypto = require('node:crypto');
 const net = require('node:net');
@@ -2389,6 +2390,35 @@ function configureBritishEnglishSpellChecker() {
   browserSession.setSpellCheckerLanguages([britishEnglish]);
 }
 
+const RENDERER_ENTRY = path.join(__dirname, 'renderer', 'index.html');
+const RENDERER_URL = new URL(pathToFileURL(RENDERER_ENTRY));
+
+function isRendererEntryUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === RENDERER_URL.protocol && url.pathname === RENDERER_URL.pathname && !url.search;
+  } catch {
+    return false;
+  }
+}
+
+function getExternalUrl(value) {
+  try {
+    const url = new URL(String(value || ''));
+    if (!['http:', 'https:', 'mailto:'].includes(url.protocol)) return '';
+    if (url.protocol !== 'mailto:' && (!url.hostname || url.username || url.password)) return '';
+    return url.href;
+  } catch {
+    return '';
+  }
+}
+
+function openExternalUrl(value) {
+  const url = getExternalUrl(value);
+  if (!url) return Promise.reject(new Error('This link cannot be opened externally.'));
+  return shell.openExternal(url);
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1480,
@@ -2406,7 +2436,17 @@ function createWindow() {
     },
   });
   registerNumpadZoomShortcuts(mainWindow);
-  mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    void openExternalUrl(url).catch((error) => console.warn(`Could not open external link: ${error.message || error}`));
+    return { action: 'deny' };
+  });
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (isRendererEntryUrl(url)) return;
+    event.preventDefault();
+    const externalUrl = getExternalUrl(url);
+    if (externalUrl) void shell.openExternal(externalUrl).catch((error) => console.warn(`Could not open external link: ${error.message || error}`));
+  });
+  mainWindow.loadFile(RENDERER_ENTRY);
   mainWindow.on('closed', () => { mainWindow = null; });
 }
 
@@ -2566,6 +2606,10 @@ ipcMain.handle('app:open-path', (_event, value) => {
   const target = String(value || '');
   if (target && fs.existsSync(target)) return require('electron').shell.openPath(target);
   return Promise.resolve('Path does not exist.');
+});
+ipcMain.handle('app:open-external', async (_event, value) => {
+  await openExternalUrl(value);
+  return true;
 });
 
 app.whenReady().then(() => {
