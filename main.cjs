@@ -1982,7 +1982,7 @@ function reserveLoopbackPort() {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
     server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
+    server.listen(0, 'localhost', () => {
       const { port } = server.address();
       server.close((error) => error ? reject(error) : resolve(port));
     });
@@ -2011,8 +2011,8 @@ async function ensureParakeetServer() {
     const model = await ensureParakeetModel();
     if (appQuitting) throw new Error('Junie Desktop is closing.');
     const port = await reserveLoopbackPort();
-    const baseUrl = `http://127.0.0.1:${port}`;
-    const child = spawn(runtime.command, ['serve', '--asr-model', model, '--host', '127.0.0.1', '--port', String(port), '--no-ui'], {
+    const baseUrl = `http://localhost:${port}`;
+    const child = spawn(runtime.command, ['serve', '--asr-model', model, '--host', 'localhost', '--port', String(port), '--no-ui'], {
       cwd: runtime.cwd,
       windowsHide: true,
       stdio: ['ignore', 'ignore', 'pipe'],
