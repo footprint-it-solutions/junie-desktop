@@ -1,7 +1,7 @@
 {
   "name": "junie-desktop",
   "productName": "Junie Desktop",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A modest open-source desktop client for Junie CLI",
   "author": "Footprint IT Solutions",
   "main": "main.cjs",

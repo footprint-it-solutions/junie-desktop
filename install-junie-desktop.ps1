@@ -6,8 +6,8 @@
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
 
-    $version = '0.2.0'
-    $releaseTag = 'v0.2.0'
+    $version = '0.2.1'
+    $releaseTag = 'v0.2.1'
     $archiveName = "Junie-Desktop-$version-win-x64.zip"
     $expectedSha256 = $null
     $stageRoot = $null
@@ -61,7 +61,7 @@
 
         $releaseBase = $env:JUNIE_DESKTOP_RELEASE_BASE
         if (-not $isGitLabInstall -and -not $env:JUNIE_DESKTOP_GITHUB_REPOSITORY -and -not $releaseBase) {
-            throw 'Set JUNIE_DESKTOP_RELEASE_BASE to the v0.2.0 release download directory, then run this bootstrap again.'
+            throw 'Set JUNIE_DESKTOP_RELEASE_BASE to the v0.2.1 release download directory, then run this bootstrap again.'
         }
         if ($releaseBase) {
             $releaseBase = $releaseBase.TrimEnd('/')

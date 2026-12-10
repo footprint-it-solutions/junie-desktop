@@ -38,6 +38,8 @@ let pendingInteractions = [];
 let activeInteraction = null;
 const subagentsBySession = new Map();
 let sessionSelectionRequest = 0;
+let chatRenderFrame = 0;
+let chatFollowFrame = 0;
 let toastTimer;
 let audioDevicesRefreshing = false;
 const APP_SLASH_COMMANDS = [
@@ -397,7 +399,8 @@ function setActiveSession(session, supportsImages = false, configOptions = [], a
   updateTopbar();
   renderWorkspaceList();
   renderSessionList();
-  renderMessages();
+  if (chatRenderFrame) { cancelAnimationFrame(chatRenderFrame); chatRenderFrame = 0; }
+  renderMessages(true);
   renderPlanPanel();
   updateComposerState();
   const currentStatus = status || appState?.sessionStatuses?.[activeSession?.id] || 'ready';
@@ -432,39 +435,51 @@ function formatMessageTime(value) {
   return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
-function renderMessages() {
-  const host = $('#chatMessages');
-  host.replaceChildren();
-  const messages = activeSession?.messages || [];
-  $('#welcome').hidden = messages.length > 0;
-  for (const message of messages) {
-    const article = document.createElement('article');
-    article.className = `chat-message ${message.role === 'user' ? 'user' : 'assistant'}`;
-    article.dataset.messageId = message.id;
-    if (message.role === 'assistant') {
-      const header = document.createElement('div'); header.className = 'message-header';
+function updateMessageArticle(article, message) {
+  const attachments = Array.isArray(message.attachments) ? message.attachments : [];
+  const text = String(message.text || '');
+  const displayText = message.role === 'user' && typeof message.displayText === 'string' ? message.displayText : text;
+  const previous = article._junieRenderState;
+  const attachmentsMatch = previous?.attachments.length === attachments.length
+    && attachments.every((attachment, index) => previous.attachments[index] === attachment);
+  if (previous && previous.role === message.role && previous.text === text && previous.displayText === displayText
+      && previous.queued === Boolean(message.queued) && previous.sending === Boolean(message.sending)
+      && previous.sendFailed === Boolean(message.sendFailed) && attachmentsMatch) return;
+
+  article.className = `chat-message ${message.role === 'user' ? 'user' : 'assistant'}`;
+  article.dataset.messageId = message.id;
+  const partsByName = new Map(Array.from(article.children, (part) => [part.dataset.messagePart, part]));
+  const parts = [];
+  if (message.role === 'assistant') {
+    let header = partsByName.get('header');
+    if (!header) {
+      header = document.createElement('div'); header.className = 'message-header'; header.dataset.messagePart = 'header';
       const avatar = document.createElement('span'); avatar.className = 'message-avatar'; avatar.textContent = 'J';
       const author = document.createElement('span'); author.textContent = 'Junie';
       const time = document.createElement('time'); time.className = 'message-time'; time.textContent = formatMessageTime(message.createdAt); time.dateTime = new Date(message.createdAt || Date.now()).toISOString();
       header.append(avatar, author, time);
-      article.append(header);
     }
-    if (message.queued || message.sending || message.sendFailed) {
-      const state = document.createElement('div'); state.className = `message-delivery-state${message.sendFailed ? ' failed' : ''}`;
-      state.textContent = message.sendFailed ? 'Not sent' : message.queued ? 'Queued' : 'Sending';
-      article.append(state);
+    parts.push(header);
+  }
+  if (message.queued || message.sending || message.sendFailed) {
+    let state = partsByName.get('delivery');
+    if (!state) { state = document.createElement('div'); state.dataset.messagePart = 'delivery'; }
+    state.className = `message-delivery-state${message.sendFailed ? ' failed' : ''}`;
+    state.textContent = message.sendFailed ? 'Not sent' : message.queued ? 'Queued' : 'Sending';
+    parts.push(state);
+  }
+  if (displayText) {
+    let body = partsByName.get('body');
+    if (!body) { body = document.createElement('div'); body.className = 'message-body'; body.dataset.messagePart = 'body'; }
+    if (!previous || previous.text !== text || previous.displayText !== displayText || previous.role !== message.role) {
+      body.innerHTML = message.role === 'user' ? escapeHTML(displayText).replace(/\n/g, '<br>') : renderMarkdown(text);
     }
-    if (message.text) {
-      const text = message.role === 'user' && typeof message.displayText === 'string' ? message.displayText : message.text;
-      if (text) {
-        const body = document.createElement('div'); body.className = 'message-body';
-        body.innerHTML = message.role === 'user' ? escapeHTML(text).replace(/\n/g, '<br>') : renderMarkdown(text);
-        article.append(body);
-      }
-    }
-    const attachments = Array.isArray(message.attachments) ? message.attachments : [];
-    if (attachments.length) {
-      const gallery = document.createElement('div'); gallery.className = 'message-attachments';
+    parts.push(body);
+  }
+  if (attachments.length) {
+    let gallery = partsByName.get('attachments');
+    if (!gallery || !attachmentsMatch) {
+      gallery = document.createElement('div'); gallery.className = 'message-attachments'; gallery.dataset.messagePart = 'attachments';
       for (const attachment of attachments) {
         if (attachment.previewData) {
           const button = document.createElement('button'); button.type = 'button'; button.className = 'message-image-button'; button.title = `Open ${attachment.name || 'screenshot'} preview`;
@@ -476,21 +491,87 @@ function renderMessages() {
           const placeholder = document.createElement('div'); placeholder.className = 'message-image-placeholder'; placeholder.textContent = attachment.name || 'Screenshot attached'; gallery.append(placeholder);
         }
       }
-      article.append(gallery);
-    }
-    if (message.role === 'assistant' && message.text.trim()) {
-      const actions = document.createElement('div'); actions.className = 'message-actions';
-      const play = document.createElement('button'); play.type = 'button'; play.textContent = '▶ Play voice'; play.title = 'Read this reply aloud';
-      play.addEventListener('click', () => {
-        if (currentAudioButton === play) stopCurrentSpeech();
-        else void playSpeech(message.text, play);
-      });
-      actions.append(play);
-      article.append(actions);
-    }
-    host.append(article);
+    } else if (!previous || previous.role !== message.role) gallery.className = 'message-attachments';
+    parts.push(gallery);
   }
-  if (messages.length) requestAnimationFrame(() => { $('#chatScroll').scrollTop = $('#chatScroll').scrollHeight; });
+  if (message.role === 'assistant' && text.trim()) {
+    let actions = partsByName.get('actions');
+    let play = actions?.querySelector('button');
+    if (!actions) {
+      actions = document.createElement('div'); actions.className = 'message-actions'; actions.dataset.messagePart = 'actions';
+      play = document.createElement('button'); play.type = 'button';
+      actions.append(play);
+    }
+    play.textContent = '▶ Play voice'; play.title = 'Read this reply aloud';
+    play.onclick = () => {
+      if (currentAudioButton === play) stopCurrentSpeech();
+      else void playSpeech(text, play);
+    };
+    parts.push(actions);
+  }
+
+  let index = 0;
+  for (const part of parts) {
+    const current = article.children[index] || null;
+    if (current !== part) article.insertBefore(part, current);
+    index += 1;
+  }
+  while (article.children.length > index) article.lastElementChild.remove();
+
+  article._junieRenderState = {
+    role: message.role,
+    text,
+    displayText,
+    queued: Boolean(message.queued),
+    sending: Boolean(message.sending),
+    sendFailed: Boolean(message.sendFailed),
+    attachments: [...attachments],
+  };
+}
+
+function scheduleChatFollow() {
+  if (chatFollowFrame) return;
+  chatFollowFrame = requestAnimationFrame(() => {
+    chatFollowFrame = 0;
+    const scroll = $('#chatScroll');
+    scroll.scrollTop = scroll.scrollHeight;
+  });
+}
+
+function scheduleMessageRender() {
+  if (chatRenderFrame) return;
+  chatRenderFrame = requestAnimationFrame(() => {
+    chatRenderFrame = 0;
+    renderMessages();
+  });
+}
+
+// Keep existing articles mounted while ACP chunks arrive so their entrance animation does not replay.
+function renderMessages(forceFollow = false) {
+  const host = $('#chatMessages');
+  const scroll = $('#chatScroll');
+  const messages = activeSession?.messages || [];
+  const shouldFollow = forceFollow || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 96;
+  $('#welcome').hidden = messages.length > 0;
+
+  const existing = new Map(Array.from(host.children, (article) => [article.dataset.messageId, article]));
+  let index = 0;
+  for (const message of messages) {
+    let article = existing.get(String(message.id));
+    if (article) existing.delete(String(message.id));
+    else article = document.createElement('article');
+    updateMessageArticle(article, message);
+    const current = host.children[index] || null;
+    if (current !== article) host.insertBefore(article, current);
+    index += 1;
+  }
+  for (const article of existing.values()) article.remove();
+
+  if (shouldFollow && messages.length) scheduleChatFollow();
+  else if (chatFollowFrame) {
+    cancelAnimationFrame(chatFollowFrame);
+    chatFollowFrame = 0;
+  }
 }
 
 function renderPlanPanel() {
@@ -568,7 +649,7 @@ function appendChunk(update) {
   }
   message.complete = whole;
   syncActiveSession();
-  renderMessages();
+  scheduleMessageRender();
 }
 
 function addPendingMessage(message) {
