@@ -32,10 +32,10 @@ Windows release artifacts are signed using Microsoft Artifact Signing in Azure. 
 
 ## Install on Windows
 
-In a normal PowerShell window, paste this command to install the v0.2.0 Windows x64 release for the signed-in user:
+In a normal PowerShell window, paste this command to install the v0.2.1 Windows x64 release for the signed-in user:
 
 ```powershell
-$env:JUNIE_DESKTOP_GITHUB_REPOSITORY=''; $env:JUNIE_DESKTOP_RELEASE_BASE='https://github.com/footprint-it-solutions/junie-desktop/releases/download/v0.2.0'; irm 'https://raw.githubusercontent.com/footprint-it-solutions/junie-desktop/main/install-junie-desktop.ps1' | iex
+$env:JUNIE_DESKTOP_GITHUB_REPOSITORY=''; $env:JUNIE_DESKTOP_RELEASE_BASE='https://github.com/footprint-it-solutions/junie-desktop/releases/download/v0.2.1'; irm 'https://raw.githubusercontent.com/footprint-it-solutions/junie-desktop/main/install-junie-desktop.ps1' | iex
 ```
 
 The bootstrap verifies the ZIP SHA-256, installs into `%LOCALAPPDATA%\Programs\Junie Desktop User`, and creates per-user Start Menu and Desktop shortcuts without Administrator access. Junie CLI must already be installed and signed in.
